@@ -83,6 +83,15 @@ class ScanService
             $review = 'card_blocked_after_scan';
         }
 
+        // Anti-clone: UID chip yang terbaca tidak sama dengan UID saat kartu diterbitkan.
+        // Hanya ditandai untuk ditinjau (tidak ditolak) agar kartu sah tidak ikut gagal bila pembacaan UID bermasalah.
+        if ($card && $this->uidMismatch($card, $in['hw_uid'] ?? null)) {
+            AuditLogger::log('scan.uid_mismatch', 'card', $card->id, [
+                'event_id' => $event->id, 'device_id' => $device?->id, 'scanned_at' => $scannedAt->toIso8601String(),
+            ], $user->id);
+            $review ??= 'uid_mismatch';
+        }
+
         // 2. Target peserta
         if (! $ctx->isTarget($member)) {
             return $this->result('not_target', $member, null, 'Bukan peserta kegiatan ini.');
@@ -150,6 +159,16 @@ class ScanService
         $message = ($review ? 'Tercatat, perlu ditinjau admin.' : 'Berhasil.').($fine ? ' Denda QR Rp'.number_format($fine, 0, ',', '.').' (kartu tidak dibawa).' : '');
 
         return $this->result('ok', $member, $status, $message, $attendance->id, $session) + ['fine' => $fine];
+    }
+
+    /** True bila kartu punya UID terdaftar, scan membawa UID, dan hash keduanya berbeda. */
+    private function uidMismatch(Card $card, mixed $hwUid): bool
+    {
+        if (! $card->hw_uid_hash || ! is_string($hwUid) || $hwUid === '') {
+            return false;
+        }
+
+        return ! hash_equals($card->hw_uid_hash, hash('sha256', strtoupper($hwUid)));
     }
 
     private function memberFromQr(string $token, Carbon $at): ?Member
