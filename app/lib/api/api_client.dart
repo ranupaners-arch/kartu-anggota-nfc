@@ -309,13 +309,14 @@ class ApiClient {
     return [for (final e in j['data'] as List) EventSummary.fromJson(e as Map<String, dynamic>)].where((e) => e.checkinOpensAt != null && e.checkinOpensAt!.isBefore(limit)).toList();
   }
 
-  Future<ScanResult> scan(int eventId, String payload, {String source = 'nfc', String? clientUuid, DateTime? scannedAt, int? sessionId}) async {
+  Future<ScanResult> scan(int eventId, String payload, {String source = 'nfc', String? clientUuid, DateTime? scannedAt, int? sessionId, String? hwUid}) async {
     final j = await _send('POST', '/api/events/$eventId/scan', {
       'payload': payload,
       'source': source,
       'client_uuid': clientUuid ?? uuidV4(),
       'scanned_at': (scannedAt ?? DateTime.now()).toUtc().toIso8601String(),
       'session_id': ?sessionId,
+      'hw_uid': ?hwUid,
     }, const Duration(seconds: 4)); // antrean kartu tidak boleh menunggu lama; client_uuid mencegah data ganda
     return ScanResult.fromJson(j);
   }

@@ -15,7 +15,10 @@ type Att = { id: number; status: string; scanned_at: string | null; review_reaso
 type Held = { id: number; scanned_at: string; member: Att['member']; event: Att['event']; access_ended_at: string | null; device: { name: string } | null; user: { name: string } | null };
 type Log = { id: number; created_at: string; entity_id: number; payload: { event_id?: number; device_id?: number } | null };
 
-const reasons: Record<string, string> = { card_blocked_after_scan: 'Kartu diblokir setelah scan offline' };
+const reasons: Record<string, string> = {
+  card_blocked_after_scan: 'Kartu diblokir setelah scan offline',
+  uid_mismatch: 'UID chip tidak cocok dengan saat kartu diterbitkan (kemungkinan kartu salinan)',
+};
 
 function Actions({ path, canAccept }: { path: string; canAccept: boolean }) {
     const [reason, setReason] = useState('');

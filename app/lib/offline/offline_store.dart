@@ -7,7 +7,7 @@ import 'roster.dart';
 
 /// Scan yang belum terkirim ke server. client_uuid membuat pengiriman ulang tidak menggandakan data.
 class PendingScan {
-  const PendingScan({required this.clientUuid, required this.eventId, required this.payload, required this.source, required this.scannedAt, this.sessionId});
+  const PendingScan({required this.clientUuid, required this.eventId, required this.payload, required this.source, required this.scannedAt, this.sessionId, this.hwUid});
 
   factory PendingScan.fromJson(Map<String, dynamic> j) => PendingScan(
     clientUuid: j['client_uuid'] as String,
@@ -16,6 +16,7 @@ class PendingScan {
     source: j['source'] as String,
     scannedAt: DateTime.parse(j['scanned_at'] as String),
     sessionId: j['session_id'] as int?,
+    hwUid: j['hw_uid'] as String?,
   );
 
   final String clientUuid, payload, source;
@@ -25,10 +26,13 @@ class PendingScan {
   /// Sesi yang dipilih saat scan (null: server memilih menurut waktu scan).
   final int? sessionId;
 
-  Map<String, dynamic> toJson() => {'client_uuid': clientUuid, 'event_id': eventId, 'payload': payload, 'source': source, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId};
+  /// UID chip saat scan NFC, untuk dicocokkan server dengan UID saat kartu diterbitkan (anti-clone).
+  final String? hwUid;
+
+  Map<String, dynamic> toJson() => {'client_uuid': clientUuid, 'event_id': eventId, 'payload': payload, 'source': source, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId, 'hw_uid': ?hwUid};
 
   /// Bentuk satu item untuk POST /api/events/{id}/scan/batch.
-  Map<String, dynamic> toBatchItem() => {'payload': payload, 'source': source, 'client_uuid': clientUuid, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId};
+  Map<String, dynamic> toBatchItem() => {'payload': payload, 'source': source, 'client_uuid': clientUuid, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId, 'hw_uid': ?hwUid};
 }
 
 /// Scan offline yang ditolak server, agar petugas tahu siapa yang tidak tercatat. Isi kartu tidak disimpan.

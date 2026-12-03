@@ -335,4 +335,57 @@ class ScanFlowTest extends TestCase
             ['photo' => UploadedFile::fake()->image('baru.jpg', 300, 300)], ['Accept' => 'application/json'])->assertOk();
         $this->assertNotSame($url, $this->scan($payload)->json('member.photo_url'));
     }
+
+    private function issueCardWithUid(Member $m, string $uid): string
+    {
+        $res = $this->actingAs($this->admin, 'sanctum')->postJson('/api/cards/init')->assertCreated();
+        $this->actingAs($this->admin, 'sanctum')->postJson("/api/cards/{$res['id']}/assign", ['member_id' => $m->id, 'hw_uid' => $uid])->assertOk();
+
+        return $res['payload'];
+    }
+
+    public function test_scan_with_matching_uid_is_not_flagged(): void
+    {
+        $m = $this->member();
+        $payload = $this->issueCardWithUid($m, '04a1b2c3d4e5f6');
+
+        $this->scan($payload, ['hw_uid' => '04A1B2C3D4E5F6'])->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertDatabaseHas('attendances', ['member_id' => $m->id, 'needs_review' => false]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'scan.uid_mismatch']);
+    }
+
+    public function test_scan_with_different_uid_is_recorded_but_flagged_for_review(): void
+    {
+        $m = $this->member();
+        $payload = $this->issueCardWithUid($m, '04a1b2c3d4e5f6');
+
+        $this->scan($payload, ['hw_uid' => '0499999999999999'])->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertDatabaseHas('attendances', ['member_id' => $m->id, 'needs_review' => true, 'review_reason' => 'uid_mismatch']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'scan.uid_mismatch']);
+    }
+
+    public function test_scan_without_uid_or_card_without_registered_uid_is_not_flagged(): void
+    {
+        $withUid = $this->member('1001');
+        $payload = $this->issueCardWithUid($withUid, '04a1b2c3d4e5f6');
+        $this->scan($payload)->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertDatabaseHas('attendances', ['member_id' => $withUid->id, 'needs_review' => false]);
+
+        $noUid = $this->member('1002');
+        $payload = $this->issueCard($noUid);
+        $this->scan($payload, ['hw_uid' => '0499999999999999'])->assertOk()->assertJson(['status' => 'ok']);
+        $this->assertDatabaseHas('attendances', ['member_id' => $noUid->id, 'needs_review' => false]);
+    }
+
+    public function test_batch_scan_with_different_uid_is_flagged_for_review(): void
+    {
+        $m = $this->member();
+        $payload = $this->issueCardWithUid($m, '04a1b2c3d4e5f6');
+
+        $this->actingAs($this->scanner, 'sanctum')->postJson("/api/events/{$this->event->id}/scan/batch", ['scans' => [[
+            'payload' => $payload, 'source' => 'nfc', 'client_uuid' => (string) Str::uuid(),
+            'scanned_at' => now()->toIso8601String(), 'hw_uid' => '0499999999999999',
+        ]]])->assertOk()->assertJsonPath('results.0.status', 'ok');
+        $this->assertDatabaseHas('attendances', ['member_id' => $m->id, 'needs_review' => true, 'review_reason' => 'uid_mismatch']);
+    }
 }

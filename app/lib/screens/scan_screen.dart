@@ -221,7 +221,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         if (r.payload == null) {
           _show(const ScanResult(status: 'invalid', message: 'Bukan kartu anggota.'));
         } else {
-          await _submit(r.text!, 'nfc');
+          await _submit(r.text!, 'nfc', hwUid: r.info.uidHex);
         }
       } on NfcException catch (e) {
         if (!mounted || gen != _loop) return;
@@ -259,30 +259,30 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     await _submit(raw, 'qr');
   }
 
-  Future<void> _submit(String payload, String source) async {
+  Future<void> _submit(String payload, String source, {String? hwUid}) async {
     setState(() => _busy = true);
     final uuid = uuidV4();
     final scannedAt = _now();
     try {
       final until = _offlineUntil;
-      if (source == 'nfc' && _roster != null && until != null && DateTime.now().isBefore(until)) return await _offline(payload, source, uuid, scannedAt);
-      final r = await _api.scan(widget.event.id, payload, source: source, clientUuid: uuid, scannedAt: scannedAt, sessionId: _sessionId);
+      if (source == 'nfc' && _roster != null && until != null && DateTime.now().isBefore(until)) return await _offline(payload, source, uuid, scannedAt, hwUid: hwUid);
+      final r = await _api.scan(widget.event.id, payload, source: source, clientUuid: uuid, scannedAt: scannedAt, sessionId: _sessionId, hwUid: hwUid);
       _offlineUntil = null;
       if ((r.ok || r.status == 'duplicate') && r.memberId != null) _present.add(r.memberId!);
       _show(r);
       if (_pending > 0) unawaited(_sync(quiet: true)); // sedang online: kirim antrean
     } on ApiException catch (e) {
-      if (e.unreachable) return await _offline(payload, source, uuid, scannedAt); // server mati di belakang proxy
+      if (e.unreachable) return await _offline(payload, source, uuid, scannedAt, hwUid: hwUid); // server mati di belakang proxy
       _show(ScanResult(status: 'error', message: e.status == 401 ? 'Sesi berakhir. Keluar lalu masuk lagi.' : e.message));
     } catch (_) {
-      await _offline(payload, source, uuid, scannedAt); // jaringan putus
+      await _offline(payload, source, uuid, scannedAt, hwUid: hwUid); // jaringan putus
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   /// Tanpa internet: periksa dengan roster lokal lalu simpan ke antrean.
-  Future<void> _offline(String payload, String source, String uuid, DateTime scannedAt) async {
+  Future<void> _offline(String payload, String source, String uuid, DateTime scannedAt, {String? hwUid}) async {
     final until = _offlineUntil;
     if (until == null || DateTime.now().isAfter(until)) _offlineUntil = DateTime.now().add(const Duration(seconds: 20));
     final roster = _roster, store = _store;
@@ -294,7 +294,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
     final r = OfflineVerifier.check(roster, payload, scannedAt, alreadyPresent: _present, session: _session);
     if (r.ok) {
-      await store.enqueue(PendingScan(clientUuid: uuid, eventId: widget.event.id, payload: payload, source: source, scannedAt: scannedAt, sessionId: _sessionId));
+      await store.enqueue(PendingScan(clientUuid: uuid, eventId: widget.event.id, payload: payload, source: source, scannedAt: scannedAt, sessionId: _sessionId, hwUid: hwUid));
       _present.add(r.memberId!);
       if (mounted) setState(() => _pending = store.pending(eventId: widget.event.id).length);
     }

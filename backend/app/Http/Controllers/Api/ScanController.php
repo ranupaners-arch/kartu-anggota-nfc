@@ -19,6 +19,7 @@ class ScanController extends Controller
             'payload' => 'required|string|max:300', 'source' => 'sometimes|in:nfc,qr',
             'scanned_at' => 'nullable|date', 'client_uuid' => 'nullable|uuid',
             'session_id' => 'nullable|integer', 'override_reason' => 'nullable|string|max:300',
+            'hw_uid' => 'nullable|string|max:64',
         ]);
 
         return $this->scans->process($event, $d, $r->user(), $this->device($r));

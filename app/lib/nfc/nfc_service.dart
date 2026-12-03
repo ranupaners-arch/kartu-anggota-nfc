@@ -8,11 +8,14 @@ import 'card_payload.dart';
 import 'ntag.dart';
 
 class TagInfo {
-  const TagInfo({required this.uidMasked, required this.techList, this.model});
+  const TagInfo({required this.uidMasked, required this.techList, this.model, this.uidHex});
 
   final String uidMasked;
   final List<String> techList;
   final NtagModel? model;
+
+  /// UID lengkap (hex). Hanya dikirim ke server saat scan untuk dicocokkan dengan UID terdaftar; jangan dicatat di log.
+  final String? uidHex;
 
   /// Ringkas nama teknologi: "android.nfc.tech.IsoDep" → "IsoDep".
   List<String> get techs => techList.map((t) => t.split('.').last).toList();
@@ -154,7 +157,11 @@ class NfcService {
 
   TagInfo _info(NfcTag tag) {
     final a = NfcTagAndroid.from(tag);
-    return TagInfo(uidMasked: maskUid(a?.id ?? const []), techList: a?.techList ?? const []);
+    return TagInfo(
+      uidMasked: maskUid(a?.id ?? const []),
+      techList: a?.techList ?? const [],
+      uidHex: a == null || a.id.isEmpty ? null : bytesToHex(a.id),
+    );
   }
 
   Future<void> _onTag(NfcTag tag) async {
