@@ -29,10 +29,25 @@ class PendingScan {
   /// UID chip saat scan NFC, untuk dicocokkan server dengan UID saat kartu diterbitkan (anti-clone).
   final String? hwUid;
 
-  Map<String, dynamic> toJson() => {'client_uuid': clientUuid, 'event_id': eventId, 'payload': payload, 'source': source, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId, 'hw_uid': ?hwUid};
+  Map<String, dynamic> toJson() => {
+    'client_uuid': clientUuid,
+    'event_id': eventId,
+    'payload': payload,
+    'source': source,
+    'scanned_at': scannedAt.toUtc().toIso8601String(),
+    'session_id': ?sessionId,
+    'hw_uid': ?hwUid,
+  };
 
   /// Bentuk satu item untuk POST /api/events/{id}/scan/batch.
-  Map<String, dynamic> toBatchItem() => {'payload': payload, 'source': source, 'client_uuid': clientUuid, 'scanned_at': scannedAt.toUtc().toIso8601String(), 'session_id': ?sessionId, 'hw_uid': ?hwUid};
+  Map<String, dynamic> toBatchItem() => {
+    'payload': payload,
+    'source': source,
+    'client_uuid': clientUuid,
+    'scanned_at': scannedAt.toUtc().toIso8601String(),
+    'session_id': ?sessionId,
+    'hw_uid': ?hwUid,
+  };
 }
 
 /// Scan offline yang ditolak server, agar petugas tahu siapa yang tidak tercatat. Isi kartu tidak disimpan.
