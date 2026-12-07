@@ -279,6 +279,11 @@ keanggotaan: identitas, ringkasan Hadir/Telat/Izin/Sakit/Alpa, % kehadiran, dan 
 **Ekspor Excel/PDF**. Ekspor diproses di latar; unduh di tab **Hasil Ekspor**. Rekap satu kegiatan
 ada di halaman kegiatan → Ringkasan → Ekspor. Berkas ekspor dihapus otomatis setelah 7 hari.
 
+**Arsip periode** (Super Admin): di tab **Periode**, tombol **Arsipkan periode** membuat paket ZIP berisi
+CSV anggota, kegiatan, sesi, kehadiran (beserta koreksinya), izin, denda, dan kas periode itu. Pakai saat
+pergantian kepengurusan; unduh dari tab **Hasil Ekspor** dan simpan di tempat aman karena memuat data
+pribadi. Seperti ekspor lain, berkasnya dihapus otomatis setelah 7 hari.
+
 ## Privasi (Super Admin)
 
 - Detail anggota → **Privasi**: catat persetujuan anggota lama, atau **Hapus data pribadi**

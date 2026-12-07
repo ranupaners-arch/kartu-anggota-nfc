@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { Archive, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { useState } from 'react';
+import { ConfirmAction } from '@/components/confirm-action';
 import { DataTable } from '@/components/data-table';
 import { PageTabs } from '@/components/page-tabs';
 import { Pager } from '@/components/pager';
@@ -38,7 +39,7 @@ export default function Reports({ tab, terms, term, divisionId, divisions, repor
                     <DataTable head={['Dibuat', 'Laporan', 'Format', 'Status', '']} count={exports.data.length} empty="Belum ada ekspor.">
                         {exports.data.map((x) => (
                             <TableRow key={x.id}>
-                                <TableCell>{fmtDateTime(x.created_at)}</TableCell><TableCell>{x.report === 'event' ? 'Kegiatan' : 'Periode'}</TableCell>
+                                <TableCell>{fmtDateTime(x.created_at)}</TableCell><TableCell>{x.report === 'event' ? 'Kegiatan' : x.report === 'archive' ? 'Arsip periode' : 'Periode'}</TableCell>
                                 <TableCell className="uppercase">{x.format}</TableCell>
                                 <TableCell><StatusBadge status={x.status} />{x.error && <div className="mt-1 text-xs text-destructive">{x.error}</div>}</TableCell>
                                 <TableCell className="text-right">{x.status === 'ready' && <Button size="sm" variant="outline" render={<a href={`/ekspor/${x.id}/unduh`} />}><Download /> Unduh</Button>}</TableCell>
@@ -65,6 +66,9 @@ export default function Reports({ tab, terms, term, divisionId, divisions, repor
                             <>
                                 <Button variant="outline" onClick={() => exportAs('xlsx')}><FileSpreadsheet /> Ekspor Excel</Button>
                                 <Button variant="outline" onClick={() => exportAs('pdf')}><FileText /> Ekspor PDF</Button>
+                                {superAdmin && tab === 'periode' && (
+                                    <ConfirmAction title={`Arsipkan periode ${term?.name}?`} description="Membuat paket ZIP berisi CSV anggota, kegiatan, kehadiran, izin, denda, dan kas periode ini. Berkas memuat data pribadi anggota." href="/rekap/arsip" data={{ term_id: term?.id ?? null }} confirmLabel="Buat arsip"><Archive /> Arsipkan periode</ConfirmAction>
+                                )}
                             </>
                         )}
                     </div>

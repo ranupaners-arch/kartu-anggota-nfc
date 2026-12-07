@@ -42,6 +42,17 @@ class ExportService
         return $export->fresh();
     }
 
+    /** Arsip lengkap satu periode (Super Admin; dicek di rute). */
+    public function requestArchive(User $user, int $termId): Export
+    {
+        $term = Term::findOrFail($termId);
+        $export = Export::create(['user_id' => $user->id, 'report' => 'archive', 'format' => 'zip', 'params' => ['term_id' => $term->id]]);
+        GenerateExport::dispatch($export->id);
+        AuditLogger::log('export.requested', 'export', $export->id, ['report' => 'archive', 'term_id' => $term->id]);
+
+        return $export->fresh();
+    }
+
     public function canAccess(User $user, Export $export): bool
     {
         return $user->isSuperAdmin() || $export->user_id === $user->id;
