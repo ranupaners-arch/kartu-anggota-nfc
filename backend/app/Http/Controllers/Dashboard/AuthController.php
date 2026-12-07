@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\GoogleLoginService;
 use App\Services\MailStatus;
 use App\Services\TwoFactorService;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class AuthController extends Controller
 {
     public function show()
     {
-        return Inertia::render('auth/login', ['canResetPassword' => MailStatus::enabled()]);
+        return Inertia::render('auth/login', ['canResetPassword' => MailStatus::enabled(), 'googleEnabled' => GoogleLoginService::enabled()]);
     }
 
     public function login(Request $r)
@@ -26,7 +27,41 @@ class AuthController extends Controller
         if (! Auth::guard('web')->attempt($cred, $r->boolean('remember'))) {
             throw ValidationException::withMessages(['email' => 'Email atau password salah.']);
         }
-        $user = Auth::guard('web')->user();
+
+        return $this->proceed($r, Auth::guard('web')->user(), $r->boolean('remember'));
+    }
+
+    /** Alihkan ke Google untuk login. */
+    public function google(Request $r, GoogleLoginService $google)
+    {
+        abort_unless(GoogleLoginService::enabled(), 404);
+
+        return redirect()->away($google->authorizationUrl($r));
+    }
+
+    public function googleCallback(Request $r, GoogleLoginService $google)
+    {
+        abort_unless(GoogleLoginService::enabled(), 404);
+        try {
+            $user = $google->resolveUser($r);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('login')->withErrors(['email' => $e->getMessage()]);
+        }
+        Auth::guard('web')->login($user);
+        try {
+            return $this->proceed($r, $user, false);
+        } catch (ValidationException $e) {
+            // Permintaan GET dari Google: kembali ke halaman masuk, bukan ke halaman sebelumnya (Google).
+            return redirect()->route('login')->withErrors($e->errors());
+        }
+    }
+
+    /**
+     * Setelah identitas terbukti (password atau Google): tolak akun nonaktif atau tanpa peran,
+     * minta kode 2FA bila aktif, lalu selesaikan login. Pengguna sudah login di guard saat dipanggil.
+     */
+    private function proceed(Request $r, User $user, bool $remember)
+    {
         // Pengurus → dashboard; anggota (akun tertaut) → portal anggota /saya. Petugas scan memakai app.
         $member = $user->role === User::MEMBER; // termasuk yang belum mengisi e-profil (kartu kosong)
         if ($user->disabled_at || (! $user->isAdmin() && ! $member && $user->role !== User::SCANNER)) {
@@ -37,14 +72,14 @@ class AuthController extends Controller
         }
 
         if (app(TwoFactorService::class)->enabled($user)) {
-            // Password benar, tapi belum login penuh: minta kode 2FA dulu.
+            // Identitas terbukti, tapi belum login penuh: minta kode 2FA dulu.
             Auth::guard('web')->logout();
-            $r->session()->put('2fa.pending', ['id' => $user->id, 'remember' => $r->boolean('remember'), 'until' => now()->addMinutes(5)->timestamp]);
+            $r->session()->put('2fa.pending', ['id' => $user->id, 'remember' => $remember, 'until' => now()->addMinutes(5)->timestamp]);
 
             return redirect()->route('login.2fa');
         }
 
-        return $this->completeLogin($r, $user, $r->boolean('remember'));
+        return $this->completeLogin($r, $user, $remember);
     }
 
     public function showTwoFactor(Request $r)
