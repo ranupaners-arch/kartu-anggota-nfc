@@ -13,6 +13,7 @@ use App\Models\Membership;
 use App\Models\PushSubscription;
 use App\Models\Term;
 use App\Models\User;
+use App\Models\WebhookEndpoint;
 use App\Services\AuditLogger;
 use App\Services\DutyService;
 use App\Services\HealthService;
@@ -20,6 +21,7 @@ use App\Services\MailStatus;
 use App\Services\PrivacyService;
 use App\Services\Push\PushService;
 use App\Services\RegistrationService;
+use App\Services\WebhookService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -44,6 +46,12 @@ class SettingsController extends Controller
                 'memberMonths' => $r->user()->organization->retention_member_months,
                 'exportDays' => (int) config('attendance.export_retention_days'),
                 'pending' => app(PrivacyService::class)->retention($r->user()->organization, dryRun: true),
+            ] : null,
+            'webhooks' => fn () => $r->query('tab') === 'webhook' ? [
+                'events' => WebhookService::EVENTS,
+                'endpoints' => WebhookEndpoint::withCount('deliveries')->orderBy('id')->get()->map(fn (WebhookEndpoint $e) => $e->only('id', 'url', 'events', 'active', 'deliveries_count') + [
+                    'recent' => $e->deliveries()->latest('id')->limit(5)->get(['id', 'event', 'status', 'attempts', 'response_code', 'error', 'created_at']),
+                ]),
             ] : null,
             'health' => fn () => $r->query('tab') === 'sistem' ? app(HealthService::class)->check() + [
                 'sentry' => (bool) config('sentry.dsn'),

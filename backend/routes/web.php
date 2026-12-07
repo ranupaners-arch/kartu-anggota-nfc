@@ -207,6 +207,11 @@ Route::middleware(['auth:web', 'dashboard'])->group(function () {
         Route::put('pengaturan/organisasi', [Dashboard\SettingsController::class, 'updateOrganization'])->name('settings.organization');
         Route::put('pengaturan/privasi', [Dashboard\SettingsController::class, 'updatePrivacy'])->name('settings.privacy');
         Route::put('pengaturan/denda', [Dashboard\SettingsController::class, 'updateFines'])->name('settings.fines');
+        Route::post('pengaturan/webhook', [Dashboard\WebhookController::class, 'store'])->name('webhooks.store');
+        Route::put('pengaturan/webhook/{webhook}', [Dashboard\WebhookController::class, 'update'])->name('webhooks.update');
+        Route::post('pengaturan/webhook/{webhook}/rahasia', [Dashboard\WebhookController::class, 'rotate'])->name('webhooks.rotate');
+        Route::post('pengaturan/webhook/{webhook}/uji', [Dashboard\WebhookController::class, 'test'])->middleware('throttle:10,1')->name('webhooks.test');
+        Route::delete('pengaturan/webhook/{webhook}', [Dashboard\WebhookController::class, 'destroy'])->name('webhooks.destroy');
         Route::get('denda', [Dashboard\FineController::class, 'index'])->name('fines.index');
         Route::get('perubahan-data', [Dashboard\ProfileChangeController::class, 'index'])->name('profile-changes.index');
         Route::get('tugas', [Dashboard\DutyController::class, 'index'])->name('duties.index');
