@@ -17,11 +17,15 @@ class GoogleLoginTest extends TestCase
 
     private User $admin;
 
+    private mixed $tokenResponse = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->withoutVite();
         config(['services.google.client_id' => 'cid.apps.googleusercontent.com', 'services.google.client_secret' => 'sec', 'services.google.allowed_domain' => null]);
+        // Satu stub yang membaca respons terkini: Http::fake kedua kalinya tidak menimpa stub pertama.
+        Http::fake(['oauth2.googleapis.com/*' => fn () => $this->tokenResponse]);
         $this->org = Organization::create(['name' => 'HMPS', 'slug' => 'hmps']);
         $this->admin = User::factory()->create(['organization_id' => $this->org->id, 'role' => 'super_admin', 'email' => 'Admin@Kampus.ac.id']);
     }
@@ -42,7 +46,7 @@ class GoogleLoginTest extends TestCase
             'iss' => 'https://accounts.google.com', 'aud' => 'cid.apps.googleusercontent.com', 'exp' => time() + 600,
             'nonce' => $s['nonce'], 'sub' => 'g-123', 'email' => 'admin@kampus.ac.id', 'email_verified' => true, 'hd' => 'kampus.ac.id',
         ], $override);
-        Http::fake(['oauth2.googleapis.com/*' => $tokenOk ? Http::response(['id_token' => $this->jwt($claims)]) : Http::response([], 400)]);
+        $this->tokenResponse = $tokenOk ? Http::response(['id_token' => $this->jwt($claims)]) : Http::response([], 400);
 
         return $this->get('/masuk/google/callback?'.http_build_query(['code' => 'abc', 'state' => $state ?? $s['state']]));
     }
