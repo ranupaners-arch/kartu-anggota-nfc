@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\Export;
 use App\Models\Organization;
 use App\Models\Term;
+use App\Services\ArchiveService;
 use App\Services\ReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,6 +33,12 @@ class GenerateExport implements ShouldQueue
         $export = Export::findOrFail($this->exportId);
         $org = Organization::findOrFail($export->organization_id);
         $p = $export->params;
+
+        if ($export->report === 'archive') {
+            $this->archive($export, $org, app(ArchiveService::class));
+
+            return;
+        }
 
         if ($export->report === 'event') {
             $event = Event::where('organization_id', $org->id)->findOrFail($p['event_id']);
@@ -70,6 +77,16 @@ class GenerateExport implements ShouldQueue
             $pdf = Pdf::loadView('exports.report', compact('org', 'title', 'headings', 'rows'))->setPaper('a4', 'landscape');
             Storage::disk('local')->put($path, $pdf->output());
         }
+
+        $export->update(['status' => 'ready', 'path' => $path, 'error' => null]);
+    }
+
+    private function archive(Export $export, Organization $org, ArchiveService $archives): void
+    {
+        $term = Term::where('organization_id', $org->id)->findOrFail($export->params['term_id']);
+        $path = sprintf('exports/%d/arsip-periode-%s-%s.zip', $org->id, Str::slug($term->name), now()->format('Ymd-His'));
+        Storage::disk('local')->makeDirectory(dirname($path));
+        $archives->build($term, Storage::disk('local')->path($path));
 
         $export->update(['status' => 'ready', 'path' => $path, 'error' => null]);
     }

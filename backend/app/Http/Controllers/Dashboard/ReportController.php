@@ -46,6 +46,15 @@ class ReportController extends Controller
         return redirect()->route('reports.index', ['tab' => 'ekspor'])->with('status', 'Ekspor sedang diproses. Muat ulang halaman ini untuk melihat statusnya.');
     }
 
+    /** Arsip periode: paket ZIP berisi CSV seluruh data periode (Super Admin). */
+    public function archive(Request $r)
+    {
+        $d = $r->validate(['term_id' => 'required|integer']);
+        $this->exports->requestArchive($r->user(), $d['term_id']);
+
+        return redirect()->route('reports.index', ['tab' => 'ekspor'])->with('status', 'Arsip periode sedang dibuat. Muat ulang halaman ini untuk melihat statusnya.');
+    }
+
     public function download(Request $r, Export $export)
     {
         abort_unless($this->exports->canAccess($r->user(), $export), 403);

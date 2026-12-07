@@ -178,6 +178,7 @@ Route::middleware(['auth:web', 'dashboard'])->group(function () {
 
     // Data & Administrasi — Super Admin
     Route::middleware('role:super_admin')->group(function () {
+        Route::post('rekap/arsip', [Dashboard\ReportController::class, 'archive'])->middleware('throttle:5,1')->name('exports.archive');
         Route::get('anggota/impor', [Dashboard\MemberController::class, 'importForm'])->name('members.import');
         Route::post('anggota/impor', [Dashboard\MemberController::class, 'importPreview'])->name('members.import.preview');
         Route::post('anggota/massal', [Dashboard\MemberController::class, 'bulk'])->name('members.bulk');
