@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Copy, ShieldAlert } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { type FormEvent, useState } from 'react';
@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { TableCell, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { fmtDate, fmtDateTime } from '@/lib/format';
+import type { SharedProps } from '@/types';
 
 type Term = { id: number; name: string; starts_on: string; ends_on: string; is_current: boolean };
 type Div = { id: number; name: string; memberships_count: number };
@@ -321,6 +322,109 @@ function PrivacySettings({ privacy }: { privacy: Privacy }) {
     );
 }
 
+type Delivery = { id: number; event: string; status: 'pending' | 'success' | 'failed'; attempts: number; response_code: number | null; error: string | null; created_at: string };
+type Hook = { id: number; url: string; events: string[]; active: boolean; deliveries_count: number; recent: Delivery[] };
+type Webhooks = { events: Record<string, string>; endpoints: Hook[] };
+const deliveryText: Record<Delivery['status'], string> = { pending: 'Menunggu', success: 'Terkirim', failed: 'Gagal' };
+
+function HookForm({ events, hook, onDone }: { events: Webhooks['events']; hook?: Hook; onDone?: () => void }) {
+    const form = useForm({ url: hook?.url ?? '', events: hook?.events ?? Object.keys(events), active: hook?.active ?? true });
+    const toggle = (key: string, on: boolean) => form.setData('events', on ? [...form.data.events, key] : form.data.events.filter((k) => k !== key));
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        const opts = { preserveScroll: true, onSuccess: () => { if (!hook) form.reset(); onDone?.(); } };
+        if (hook) form.put(`/pengaturan/webhook/${hook.id}`, opts); else form.post('/pengaturan/webhook', opts);
+    };
+    return (
+        <form onSubmit={submit} className="grid gap-3">
+            <FormField label="Alamat penerima (https)" error={form.errors.url}>
+                <Input type="url" required placeholder="https://contoh.id/webhook" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} />
+            </FormField>
+            <div className="grid gap-1.5 text-sm">
+                {Object.entries(events).map(([key, label]) => (
+                    <Label key={key} className="flex items-center gap-2 font-normal">
+                        <Checkbox checked={form.data.events.includes(key)} onCheckedChange={(v) => toggle(key, v === true)} />
+                        {label} <code className="text-xs text-muted-foreground">{key}</code>
+                    </Label>
+                ))}
+                {form.errors.events && <p className="text-xs text-destructive">{form.errors.events}</p>}
+            </div>
+            <Label className="flex items-center gap-2 font-normal"><Checkbox checked={form.data.active} onCheckedChange={(v) => form.setData('active', v === true)} />Aktif</Label>
+            <div><Button type="submit" disabled={form.processing || form.data.events.length === 0}>{hook ? 'Simpan' : 'Tambah webhook'}</Button></div>
+        </form>
+    );
+}
+
+function HookRow({ hook, events }: { hook: Hook; events: Webhooks['events'] }) {
+    const [edit, setEdit] = useState(false);
+    return (
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle className="flex flex-wrap items-center gap-2 break-all">
+                    {hook.url}
+                    <span className={`rounded-md px-2 py-0.5 text-sm font-medium ${hook.active ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>{hook.active ? 'Aktif' : 'Nonaktif'}</span>
+                </CardTitle>
+                <CardDescription>{hook.events.map((k) => events[k] ?? k).join(', ')}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3">
+                <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setEdit(!edit)}>{edit ? 'Tutup' : 'Ubah'}</Button>
+                    <Button size="sm" variant="outline" onClick={() => router.post(`/pengaturan/webhook/${hook.id}/uji`, {}, { preserveScroll: true })}>Kirim uji</Button>
+                    <ConfirmAction size="sm" title="Ganti rahasia?" description="Rahasia lama langsung tidak berlaku. Perbarui di penerima." href={`/pengaturan/webhook/${hook.id}/rahasia`} confirmLabel="Ganti">Ganti rahasia</ConfirmAction>
+                    <ConfirmAction size="sm" destructive title="Hapus webhook?" description="Pengiriman yang belum selesai dibatalkan." href={`/pengaturan/webhook/${hook.id}`} method="delete" confirmLabel="Hapus">Hapus</ConfirmAction>
+                </div>
+                {edit && <HookForm events={events} hook={hook} onDone={() => setEdit(false)} />}
+                <div className="text-sm">
+                    <div className="mb-1 text-muted-foreground">Pengiriman terakhir ({hook.deliveries_count} total)</div>
+                    {hook.recent.length === 0 ? <p className="text-muted-foreground">Belum ada.</p> : (
+                        <ul className="grid gap-1">
+                            {hook.recent.map((d) => (
+                                <li key={d.id} className="flex flex-wrap gap-x-3">
+                                    <span className="tabular-nums text-muted-foreground">{fmtDateTime(d.created_at)}</span>
+                                    <code>{d.event}</code>
+                                    <span className={d.status === 'failed' ? 'text-destructive' : ''}>{deliveryText[d.status]}{d.response_code ? ` (${d.response_code})` : ''}{d.attempts > 1 ? `, ${d.attempts}x coba` : ''}</span>
+                                    {d.status !== 'success' && d.error && <span className="text-muted-foreground">{d.error}</span>}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+/** Webhook keluar: kejadian dikirim ke alamat penerima dengan tanda tangan HMAC-SHA256. */
+function WebhookSettings({ webhooks }: { webhooks: Webhooks }) {
+    const secret = usePage<SharedProps>().props.flash?.webhook_secret;
+    return (
+        <div className="grid max-w-3xl gap-4">
+            {secret && (
+                <Alert>
+                    <ShieldAlert />
+                    <AlertTitle>Simpan rahasia ini sekarang</AlertTitle>
+                    <AlertDescription>
+                        <span className="flex items-center gap-2"><code className="break-all rounded bg-muted px-2 py-1">{secret}</code>
+                            <Button size="icon-sm" variant="ghost" aria-label="Salin rahasia" onClick={() => navigator.clipboard?.writeText(secret)}><Copy /></Button></span>
+                        Rahasia tidak ditampilkan lagi setelah halaman ini ditutup.
+                    </AlertDescription>
+                </Alert>
+            )}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Webhook</CardTitle>
+                    <CardDescription>
+                        Tiap kejadian dikirim sebagai POST JSON dengan header <code>X-Webhook-Signature</code> (<code>sha256=</code> HMAC dari <code>{'{timestamp}.{body}'}</code>, timestamp di <code>X-Webhook-Timestamp</code>).
+                        Pengiriman yang gagal diulang sampai 5 kali. Payload memuat nama dan nomor anggota.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent><HookForm events={webhooks.events} /></CardContent>
+            </Card>
+            {webhooks.endpoints.map((h) => <HookRow key={h.id} hook={h} events={webhooks.events} />)}
+        </div>
+    );
+}
+
 type Check = { status: 'ok' | 'warn' | 'fail'; message: string; ms?: number };
 type Health = { status: Check['status']; checks: Record<string, Check>; checked_at: string; sentry: boolean; healthTokenSet: boolean; healthUrl: string; mail: { enabled: boolean; mailer: string; from: string | null }; push: { enabled: boolean; devices: number } };
 const checkLabels: Record<string, string> = { database: 'Database', cache: 'Cache (Redis)', storage: 'Penyimpanan berkas', queue: 'Queue worker', scheduler: 'Scheduler' };
@@ -396,17 +500,18 @@ function SystemHealth({ health }: { health: Health }) {
     );
 }
 
-export default function Settings({ tab, org, finePolicy, terms, divisions, eventTypes, connect, registration, privacy, health }: { eventTypes: EvType[]; tab: string; org: { name: string; slug: string }; finePolicy: FinePolicy; terms: Term[]; divisions: Div[]; connect: Connect; registration: { url: string } | null; privacy: Privacy | null; health: Health | null }) {
+export default function Settings({ tab, org, finePolicy, terms, divisions, eventTypes, connect, registration, privacy, health, webhooks }: { eventTypes: EvType[]; tab: string; org: { name: string; slug: string }; finePolicy: FinePolicy; terms: Term[]; divisions: Div[]; connect: Connect; registration: { url: string } | null; privacy: Privacy | null; health: Health | null; webhooks: Webhooks | null }) {
     return (
         <AppLayout title="Pengaturan">
             <Head title="Pengaturan" />
-            <PageTabs tabs={{ organisasi: 'Organisasi', periode: 'Periode', divisi: 'Divisi', tipe: 'Tipe Kegiatan', aplikasi: 'Aplikasi', privasi: 'Privasi', sistem: 'Sistem' }} current={tab} />
+            <PageTabs tabs={{ organisasi: 'Organisasi', periode: 'Periode', divisi: 'Divisi', tipe: 'Tipe Kegiatan', aplikasi: 'Aplikasi', privasi: 'Privasi', webhook: 'Webhook', sistem: 'Sistem' }} current={tab} />
             {tab === 'organisasi' && <><Organization org={org} /><FinePolicyCard policy={finePolicy} /></>}
             {tab === 'periode' && <Terms terms={terms} />}
             {tab === 'divisi' && <Divisions divisions={divisions} />}
             {tab === 'tipe' && <EventTypes types={eventTypes} />}
             {tab === 'aplikasi' && <AppConnect connect={connect} registration={registration} />}
             {tab === 'privasi' && privacy && <PrivacySettings privacy={privacy} />}
+            {tab === 'webhook' && webhooks && <WebhookSettings webhooks={webhooks} />}
             {tab === 'sistem' && health && <SystemHealth health={health} />}
         </AppLayout>
     );

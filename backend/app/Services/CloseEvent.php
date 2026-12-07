@@ -35,6 +35,9 @@ class CloseEvent
 
             $event->update(['closed_at' => now()]);
             AuditLogger::log('event.closed', 'event', $event->id, ['auto_rows' => $created], auth()->id());
+            app(WebhookService::class)->dispatch($event->organization_id, 'event.closed', [
+                'event_id' => $event->id, 'event_title' => $event->title, 'closed_at' => $event->closed_at?->toIso8601String(), 'auto_rows' => $created,
+            ]);
 
             return $created;
         });

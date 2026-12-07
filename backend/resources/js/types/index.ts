@@ -8,7 +8,7 @@ export interface SharedProps {
         isSuperAdmin: boolean; canViewDues?: boolean; mustChangePassword?: boolean;
     } | null;
     navBadges: { excuses: number; reviews: number; applicants?: number; cardRequests?: number; profileChanges?: number } | null;
-    flash: { status: string | null };
+    flash: { status: string | null; webhook_secret?: string | null };
     errors: Record<string, string>;
     [key: string]: unknown;
 }

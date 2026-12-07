@@ -81,6 +81,9 @@ class ExcuseService
 
         $excuse->update(['status' => $status, 'review_note' => $note, 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
         AuditLogger::log("excuse.$status", 'excuse', $excuse->id);
+        app(WebhookService::class)->dispatch($excuse->event->organization_id, 'excuse.reviewed', [
+            'excuse_id' => $excuse->id, 'event_id' => $excuse->event_id, 'member_id' => $excuse->member_id, 'type' => $excuse->type, 'status' => $status,
+        ]);
 
         // Kegiatan sudah ditutup: Alpa anggota ini diganti Izin/Sakit (tercatat sebagai koreksi).
         if ($status === 'approved' && $excuse->event->closed_at) {

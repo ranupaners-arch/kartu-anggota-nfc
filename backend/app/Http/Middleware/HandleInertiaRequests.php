@@ -61,7 +61,7 @@ class HandleInertiaRequests extends Middleware
                 'profileChanges' => $user->isSuperAdmin() ? ProfileChange::where('status', 'pending')->count() : 0,
                 'applicants' => $user->isSuperAdmin() ? Membership::whereHas('term', fn ($t) => $t->where('is_current', true))->where('status', 'applicant')->count() : 0,
             ] : null,
-            'flash' => fn () => ['status' => $request->session()->get('status')],
+            'flash' => fn () => ['status' => $request->session()->get('status'), 'webhook_secret' => $request->session()->get('webhook_secret')],
         ];
     }
 }

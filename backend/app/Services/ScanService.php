@@ -158,6 +158,13 @@ class ScanService
         $fine = app(FineService::class)->onQrAttendance($attendance, $event);
         $message = ($review ? 'Tercatat, perlu ditinjau admin.' : 'Berhasil.').($fine ? ' Denda QR Rp'.number_format($fine, 0, ',', '.').' (kartu tidak dibawa).' : '');
 
+        app(WebhookService::class)->dispatch($event->organization_id, 'scan.recorded', [
+            'attendance_id' => $attendance->id, 'event_id' => $event->id, 'event_title' => $event->title, 'session_id' => $session->id,
+            'member_id' => $member->id, 'member_no' => $member->member_no, 'member_name' => $member->name,
+            'status' => $status, 'source' => $source, 'scanned_at' => $scannedAt->toIso8601String(),
+            'needs_review' => (bool) $review, 'override' => $override,
+        ]);
+
         return $this->result('ok', $member, $status, $message, $attendance->id, $session) + ['fine' => $fine];
     }
 
