@@ -388,4 +388,21 @@ class ScanFlowTest extends TestCase
         ]]])->assertOk()->assertJsonPath('results.0.status', 'ok');
         $this->assertDatabaseHas('attendances', ['member_id' => $m->id, 'needs_review' => true, 'review_reason' => 'uid_mismatch']);
     }
+
+    public function test_cards_page_lists_uid_mismatch_per_card_and_admin_can_block(): void
+    {
+        $m = $this->member();
+        $payload = $this->issueCardWithUid($m, '04a1b2c3d4e5f6');
+        $this->scan($payload, ['hw_uid' => '0499999999999999'])->assertOk();
+        $card = Card::where('member_id', $m->id)->firstOrFail();
+
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->withoutToken()->actingAs($this->admin, 'web')->get('/kartu?tab=salinan')->assertOk()->assertInertia(fn ($p) => $p
+            ->component('cards/index')->where('items.data.0.card_id', $card->id)->where('items.data.0.total', 1)
+            ->where('items.data.0.card_status', 'active')->where('items.data.0.member.name', $m->name));
+
+        $this->post("/kartu/{$card->id}/blokir", ['status' => 'blocked'])->assertRedirect();
+        $this->assertSame(Card::BLOCKED, $card->fresh()->status);
+    }
 }

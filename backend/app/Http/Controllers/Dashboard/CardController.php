@@ -50,6 +50,22 @@ class CardController extends Controller
                 ])]);
         }
 
+        if ($tab === 'salinan') {
+            // Kartu yang UID chip-nya tidak cocok saat scan (kemungkinan salinan), dikelompokkan per kartu.
+            $items = AuditLog::where('action', 'scan.uid_mismatch')
+                ->whereIn('user_id', User::where('organization_id', $r->user()->organization_id)->select('id'))
+                ->selectRaw('entity_id, count(*) as total, max(created_at) as last_at')
+                ->groupBy('entity_id')->orderByDesc('last_at')->paginate(30)->withQueryString();
+            $cards = Card::with('member:id,member_no,name')->whereIn('id', $items->pluck('entity_id'))->get()->keyBy('id');
+
+            return Inertia::render('cards/index', ['tab' => $tab, 'filters' => ['q' => null, 'status' => null],
+                'items' => $items->through(fn ($l) => [
+                    'card_id' => $l->entity_id, 'total' => (int) $l->total, 'last_at' => $l->last_at,
+                    'card_status' => $cards[$l->entity_id]?->status,
+                    'member' => $cards[$l->entity_id]?->member?->only('member_no', 'name'),
+                ])]);
+        }
+
         $items = Card::with('member:id,member_no,name')
             ->when($r->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($r->query('q'), fn ($q, $s) => $q->whereHas('member', fn ($m) => $m

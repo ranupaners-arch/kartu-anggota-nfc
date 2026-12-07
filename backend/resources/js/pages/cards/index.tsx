@@ -19,6 +19,8 @@ import type { Paginated } from '@/types';
 
 type Rejected = { id: number; created_at: string; card_status: string | null; event_id: number | null; device_id: number | null; member: { member_no: string; name: string } | null };
 
+type Copy = { card_id: number; total: number; last_at: string; card_status: string | null; member: { member_no: string; name: string } | null };
+
 const reasonLabel: Record<string, string> = { hilang: 'Hilang', rusak: 'Rusak', tanpa_nfc: 'HP tanpa NFC' };
 
 type Req = {
@@ -104,7 +106,7 @@ export default function Cards({ tab, items, filters }: { tab: string; items: Pag
     return (
         <AppLayout title="Kartu">
             <Head title="Kartu" />
-            <PageTabs tabs={{ semua: 'Semua Kartu', pengganti: 'Permintaan Pengganti', ditolak: 'Percobaan Ditolak' }} current={tab} />
+            <PageTabs tabs={{ semua: 'Semua Kartu', pengganti: 'Permintaan Pengganti', ditolak: 'Percobaan Ditolak', salinan: 'Kartu Salinan' }} current={tab} />
             {tab === 'pengganti' ? <Requests items={items.data as Req[]} /> : tab === 'ditolak' ? (
                 <>
                     <p className="text-sm text-muted-foreground">Kartu diblokir/hilang yang dicoba dipakai absen.</p>
@@ -115,6 +117,25 @@ export default function Cards({ tab, items, filters }: { tab: string; items: Pag
                                 <TableCell>{r.member ? `${r.member.name} (${r.member.member_no})` : '-'}</TableCell>
                                 <TableCell>{r.card_status ? <StatusBadge status={r.card_status} /> : '-'}</TableCell>
                                 <TableCell>#{r.event_id ?? '?'}</TableCell><TableCell>#{r.device_id ?? '?'}</TableCell>
+                            </TableRow>
+                        ))}
+                    </DataTable>
+                </>
+            ) : tab === 'salinan' ? (
+                <>
+                    <p className="text-sm text-muted-foreground">Kartu yang UID chip-nya berbeda dari saat diterbitkan (kemungkinan salinan). Absensinya tetap tercatat dan ditandai untuk ditinjau.</p>
+                    <DataTable head={['Anggota', 'Status kartu', 'Jumlah scan', 'Terakhir', 'Tindakan']} count={items.data.length} empty="Belum ada kartu dengan UID tidak cocok.">
+                        {(items.data as Copy[]).map((c) => (
+                            <TableRow key={c.card_id}>
+                                <TableCell>{c.member ? `${c.member.name} (${c.member.member_no})` : '-'}</TableCell>
+                                <TableCell>{c.card_status ? <StatusBadge status={c.card_status} /> : '-'}</TableCell>
+                                <TableCell>{c.total}</TableCell>
+                                <TableCell>{fmtDateTime(c.last_at)}</TableCell>
+                                <TableCell>
+                                    {c.card_status === 'active' && (
+                                        <Button size="sm" variant="destructive" onClick={() => confirm('Blokir kartu ini?') && router.post(`/kartu/${c.card_id}/blokir`, { status: 'blocked' }, { preserveScroll: true })}>Blokir</Button>
+                                    )}
+                                </TableCell>
                             </TableRow>
                         ))}
                     </DataTable>
