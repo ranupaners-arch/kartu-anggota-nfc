@@ -6,7 +6,6 @@ use App\Models\Attendance;
 use App\Models\Term;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Analitik kehadiran lintas periode: tren per periode, per angkatan, per tipe kegiatan, dan jam kedatangan.
