@@ -125,6 +125,7 @@ class WebhookTest extends TestCase
     public function test_delivery_to_endpoint_that_became_internal_is_not_sent(): void
     {
         Http::fake();
+        Queue::fake();
         $hook = $this->endpoint();
         $delivery = app(WebhookService::class)->queue($hook, 'event.closed', []);
         $hook->update(['url' => 'https://10.0.0.5/x']);
@@ -132,5 +133,22 @@ class WebhookTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertSame(WebhookDelivery::FAILED, $delivery->fresh()->status);
+    }
+
+    public function test_changing_an_endpoint_refreshes_the_cached_subscriptions(): void
+    {
+        Http::fake(['*' => Http::response('ok', 200)]);
+        $hook = $this->endpoint(['event.closed']);
+        $service = app(WebhookService::class);
+
+        $service->dispatch($this->org->id, 'event.closed', []);
+        $this->assertDatabaseCount('webhook_deliveries', 1);
+
+        $hook->update(['active' => false]);
+        $service->dispatch($this->org->id, 'event.closed', []);
+        $this->assertDatabaseCount('webhook_deliveries', 1);
+
+        $service->dispatch(null, 'event.closed', []); // kegiatan tanpa organisasi diabaikan
+        $this->assertDatabaseCount('webhook_deliveries', 1);
     }
 }

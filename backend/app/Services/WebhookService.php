@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\DeliverWebhook;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /** Webhook keluar: catat pengiriman per tujuan lalu serahkan ke queue. */
@@ -16,13 +17,29 @@ class WebhookService
         'excuse.reviewed' => 'Izin diputuskan',
     ];
 
-    /** Kirim kejadian ke semua tujuan aktif organisasi yang berlangganan. Tidak pernah melempar galat ke pemanggil. */
-    public function dispatch(int $organizationId, string $event, array $data): void
+    public static function cacheKey(int $organizationId): string
     {
+        return "webhooks:org:$organizationId";
+    }
+
+    /**
+     * Kirim kejadian ke semua tujuan aktif organisasi yang berlangganan. Tidak pernah melempar galat ke pemanggil.
+     * Daftar langganan di-cache (dihapus saat tujuan berubah) agar scan tidak menambah kueri bila tidak ada webhook.
+     */
+    public function dispatch(?int $organizationId, string $event, array $data): void
+    {
+        if (! $organizationId) {
+            return;
+        }
         try {
-            WebhookEndpoint::withoutGlobalScopes()->where('organization_id', $organizationId)->where('active', true)->get()
-                ->filter(fn (WebhookEndpoint $e) => in_array($event, $e->events, true))
-                ->each(fn (WebhookEndpoint $e) => $this->queue($e, $event, $data));
+            $subs = Cache::remember(self::cacheKey($organizationId), 300, fn () => WebhookEndpoint::withoutGlobalScopes()
+                ->where('organization_id', $organizationId)->where('active', true)->get(['id', 'events'])
+                ->map(fn (WebhookEndpoint $e) => ['id' => $e->id, 'events' => $e->events])->all());
+            $ids = collect($subs)->filter(fn ($s) => in_array($event, $s['events'], true))->pluck('id');
+            if ($ids->isEmpty()) {
+                return;
+            }
+            WebhookEndpoint::withoutGlobalScopes()->whereIn('id', $ids)->get()->each(fn (WebhookEndpoint $e) => $this->queue($e, $event, $data));
         } catch (\Throwable $e) {
             report($e);
         }
