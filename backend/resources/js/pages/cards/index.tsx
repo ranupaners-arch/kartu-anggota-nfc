@@ -98,7 +98,7 @@ function Requests({ items }: { items: Req[] }) {
     );
 }
 
-export default function Cards({ tab, items, filters }: { tab: string; items: Paginated<CardRow | Rejected | Req>; filters: { q: string | null; status: string | null } }) {
+export default function Cards({ tab, items, filters }: { tab: string; items: Paginated<CardRow | Rejected | Req | Copy>; filters: { q: string | null; status: string | null } }) {
     const [q, setQ] = useState(filters.q ?? '');
     const [status, setStatus] = useState(filters.status ?? '');
     const apply = (e: FormEvent) => { e.preventDefault(); router.get('/kartu', { tab, q: q || undefined, status: status || undefined }, { preserveState: true }); };
