@@ -22,6 +22,8 @@ Route::get('daftar/{token}/terkirim', [RegistrationController::class, 'done'])->
 Route::middleware('guest')->group(function () {
     Route::get('masuk', [Dashboard\AuthController::class, 'show'])->name('login');
     Route::post('masuk', [Dashboard\AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::get('masuk/google', [Dashboard\AuthController::class, 'google'])->middleware('throttle:20,1')->name('login.google');
+    Route::get('masuk/google/callback', [Dashboard\AuthController::class, 'googleCallback'])->middleware('throttle:20,1')->name('login.google.callback');
     Route::get('masuk/2fa', [Dashboard\AuthController::class, 'showTwoFactor'])->name('login.2fa');
     Route::post('masuk/2fa', [Dashboard\AuthController::class, 'twoFactor'])->middleware('throttle:6,1');
     Route::get('lupa-password', [Dashboard\PasswordResetController::class, 'request'])->name('password.request');

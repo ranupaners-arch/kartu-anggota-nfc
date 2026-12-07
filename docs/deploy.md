@@ -239,6 +239,23 @@ Periksa di dashboard: **Pengaturan → Sistem → Email** harus *Aktif*, lalu **
 Ringkasan dikirim Senin 07.00 WIB oleh scheduler (`php artisan ringkasan:mingguan` untuk mengirim
 manual); pengurus bisa mematikannya di **Akun → Ringkasan mingguan**.
 
+## Login dengan Google (opsional)
+
+Tombol **Masuk dengan Google** muncul di halaman masuk bila `GOOGLE_CLIENT_ID` dan
+`GOOGLE_CLIENT_SECRET` diisi. Login Google **tidak membuat akun**: email Google yang terverifikasi
+harus sama dengan email akun yang sudah ada. Pada login pertama, identitas Google ditautkan ke akun itu;
+akun yang sudah tertaut menolak akun Google lain. 2FA aplikasi tetap diminta bila aktif.
+
+1. Di Google Cloud Console buat **OAuth client ID** bertipe *Web application*.
+2. Isi **Authorized redirect URI** dengan `https://DOMAIN/masuk/google/callback`.
+3. Isi di `.env` lalu `docker compose up -d`:
+
+```env
+GOOGLE_CLIENT_ID=xxxx.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=rahasia
+GOOGLE_ALLOWED_DOMAIN=kampus.ac.id   # opsional: hanya akun Workspace domain ini
+```
+
 ## Notifikasi push portal anggota
 
 Pengingat ±1 jam sebelum kegiatan dan pengumuman baru ke HP anggota yang memakai **portal web** (Web

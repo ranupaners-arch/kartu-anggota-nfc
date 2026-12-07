@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import type { SharedProps } from '@/types';
 import { Copyright } from '@/components/copyright';
 
-export default function Login({ canResetPassword = false }: { canResetPassword?: boolean }) {
+export default function Login({ canResetPassword = false, googleEnabled = false }: { canResetPassword?: boolean; googleEnabled?: boolean }) {
     const status = usePage<SharedProps>().props.flash?.status;
     const form = useForm({ email: '', password: '', remember: false });
     const submit = (e: FormEvent) => {
@@ -54,6 +54,12 @@ export default function Login({ canResetPassword = false }: { canResetPassword?:
                             Ingat saya
                         </Label>
                         <Button type="submit" disabled={form.processing}>{form.processing ? 'Memproses…' : 'Masuk'}</Button>
+                        {googleEnabled && (
+                            <>
+                                <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />atau<span className="h-px flex-1 bg-border" /></div>
+                                <Button variant="outline" render={<a href="/masuk/google" />}>Masuk dengan Google</Button>
+                            </>
+                        )}
                     </form>
                 </CardContent>
                 </Card>

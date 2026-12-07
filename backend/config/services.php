@@ -24,6 +24,14 @@ return [
     |
     */
 
+    // Login dengan Google (opsional, aktif bila client id & secret diisi). Hanya untuk akun yang sudah ada.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        // Batasi ke satu domain Google Workspace (mis. kampus.ac.id). Kosong = semua akun Google.
+        'allowed_domain' => env('GOOGLE_ALLOWED_DOMAIN'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
