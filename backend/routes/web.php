@@ -165,6 +165,7 @@ Route::middleware(['auth:web', 'dashboard'])->group(function () {
     Route::post('tinjauan/tertahan/{scan}/batalkan', [Dashboard\ReviewController::class, 'rejectHeld'])->name('reviews.held.reject');
     Route::post('tinjauan/{attendance}/terima', [Dashboard\ReviewController::class, 'accept'])->name('reviews.accept');
     Route::post('tinjauan/{attendance}/batalkan', [Dashboard\ReviewController::class, 'void'])->name('reviews.void');
+    Route::get('analitik', Dashboard\AnalyticsController::class)->name('analytics.index');
     Route::get('rekap', [Dashboard\ReportController::class, 'index'])->name('reports.index');
     Route::post('ekspor', [Dashboard\ReportController::class, 'export'])->name('exports.store');
     Route::get('ekspor/{export}/unduh', [Dashboard\ReportController::class, 'download'])->name('exports.download');
