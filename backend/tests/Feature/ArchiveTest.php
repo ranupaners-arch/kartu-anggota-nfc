@@ -44,7 +44,7 @@ class ArchiveTest extends TestCase
     }
 
     /** Data lengkap satu anggota di organisasi/periode tertentu. */
-    private function seed(Organization $org, Term $term, string $no, string $name): void
+    private function seedTermData(Organization $org, Term $term, string $no, string $name): void
     {
         $division = Division::create(['organization_id' => $org->id, 'name' => "Humas $no"]);
         $m = Member::create(['organization_id' => $org->id, 'member_no' => $no, 'name' => $name, 'cohort' => '2024']);
@@ -76,12 +76,12 @@ class ArchiveTest extends TestCase
 
     public function test_super_admin_gets_zip_with_all_term_data_and_nothing_from_other_orgs(): void
     {
-        $this->seed($this->org, $this->term, 'A1', 'Ani');
+        $this->seedTermData($this->org, $this->term, 'A1', 'Ani');
         $other = Organization::create(['name' => 'Lain', 'slug' => 'lain']);
         $otherTerm = Term::create(['organization_id' => $other->id, 'name' => '2026', 'starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'is_current' => true]);
-        $this->seed($other, $otherTerm, 'Z9', 'Zaki');
+        $this->seedTermData($other, $otherTerm, 'Z9', 'Zaki');
         $oldTerm = Term::create(['organization_id' => $this->org->id, 'name' => '2025', 'starts_on' => '2025-01-01', 'ends_on' => '2025-12-31', 'is_current' => false]);
-        $this->seed($this->org, $oldTerm, 'O5', 'Oki');
+        $this->seedTermData($this->org, $oldTerm, 'O5', 'Oki');
 
         $this->actingAs($this->admin)->post('/rekap/arsip', ['term_id' => $this->term->id])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -105,7 +105,7 @@ class ArchiveTest extends TestCase
 
     public function test_download_is_available_to_requester_only_among_admins(): void
     {
-        $this->seed($this->org, $this->term, 'A1', 'Ani');
+        $this->seedTermData($this->org, $this->term, 'A1', 'Ani');
         $this->actingAs($this->admin)->post('/rekap/arsip', ['term_id' => $this->term->id]);
         $export = Export::firstOrFail();
 
