@@ -34,7 +34,7 @@ class GoogleLoginTest extends TestCase
     }
 
     /** Mulai login (mengisi sesi), balas token endpoint dengan klaim, lalu panggil callback. */
-    private function callback(array $override = [], ?string $state = null, bool $tokenOk = true)
+    private function loginViaGoogle(array $override = [], ?string $state = null, bool $tokenOk = true)
     {
         $this->get('/masuk/google')->assertRedirect();
         $s = session('google_sso');
@@ -68,7 +68,7 @@ class GoogleLoginTest extends TestCase
 
     public function test_existing_user_logs_in_and_google_id_is_linked(): void
     {
-        $this->callback()->assertRedirect(route('home'));
+        $this->loginViaGoogle()->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($this->admin);
         $this->assertSame('g-123', $this->admin->fresh()->google_id);
@@ -77,7 +77,7 @@ class GoogleLoginTest extends TestCase
 
     public function test_unknown_email_is_rejected_and_no_account_is_created(): void
     {
-        $this->callback(['email' => 'orang@kampus.ac.id'])->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle(['email' => 'orang@kampus.ac.id'])->assertRedirect(route('login'))->assertSessionHasErrors('email');
 
         $this->assertGuest();
         $this->assertDatabaseCount('users', 1);
@@ -87,24 +87,24 @@ class GoogleLoginTest extends TestCase
     {
         $this->admin->update(['google_id' => 'g-lain']);
 
-        $this->callback()->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle()->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
     public function test_invalid_state_and_failed_token_exchange_are_rejected(): void
     {
-        $this->callback(state: 'palsu')->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle(state: 'palsu')->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
         Http::assertNothingSent();
 
-        $this->callback(tokenOk: false)->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle(tokenOk: false)->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
     public function test_token_with_wrong_audience_nonce_expiry_or_unverified_email_is_rejected(): void
     {
         foreach ([['aud' => 'lain'], ['nonce' => 'lain'], ['exp' => time() - 10], ['email_verified' => false], ['iss' => 'https://evil.test']] as $bad) {
-            $this->callback($bad)->assertRedirect(route('login'))->assertSessionHasErrors('email');
+            $this->loginViaGoogle($bad)->assertRedirect(route('login'))->assertSessionHasErrors('email');
             $this->assertGuest();
         }
         $this->assertNull($this->admin->fresh()->google_id);
@@ -113,10 +113,10 @@ class GoogleLoginTest extends TestCase
     public function test_allowed_domain_is_enforced(): void
     {
         config(['services.google.allowed_domain' => 'kampus.ac.id']);
-        $this->callback(['hd' => 'lain.id'])->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle(['hd' => 'lain.id'])->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $this->callback()->assertRedirect(route('home'));
+        $this->loginViaGoogle()->assertRedirect(route('home'));
         $this->assertAuthenticatedAs($this->admin);
     }
 
@@ -124,7 +124,7 @@ class GoogleLoginTest extends TestCase
     {
         $this->admin->update(['disabled_at' => now()]);
 
-        $this->callback()->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->loginViaGoogle()->assertRedirect(route('login'))->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
@@ -132,7 +132,7 @@ class GoogleLoginTest extends TestCase
     {
         $this->admin->update(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()]);
 
-        $this->callback()->assertRedirect(route('login.2fa'));
+        $this->loginViaGoogle()->assertRedirect(route('login.2fa'));
         $this->assertGuest();
     }
 }
