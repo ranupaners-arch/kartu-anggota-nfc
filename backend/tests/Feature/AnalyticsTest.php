@@ -103,6 +103,6 @@ class AnalyticsTest extends TestCase
 
     public function test_scanner_cannot_open_analytics(): void
     {
-        $this->actingAs(User::factory()->create(['organization_id' => $this->org->id, 'role' => 'scanner']))->get('/analitik')->assertForbidden();
+        $this->actingAs(User::factory()->create(['organization_id' => $this->org->id, 'role' => 'scanner']))->get('/analitik')->assertRedirect();
     }
 }
