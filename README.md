@@ -142,8 +142,8 @@ Menemukan celah keamanan? Jangan buka issue publik, ikuti [SECURITY.md](SECURITY
 
 ## Kontribusi
 
-- Kerja di branch (`feat/…`, `fix/…`, `docs/…`), lalu pull request ke `main`; merge setelah CI hijau.
-- Commit kecil dan atomik, pesan [Conventional Commits](https://www.conventionalcommits.org/) berbahasa Indonesia (mis. `fix(app): …`, `feat(dashboard): …`).
+- Kerja di branch `<tipe>/<ringkasan-singkat>` (mis. `feat/…`, `fix/…`, `docs/…`) dari `main` yang terbaru, lalu pull request ke `main`; merge setelah CI hijau.
+- Commit kecil dan atomik, pesan [Conventional Commits](https://www.conventionalcommits.org/) berbahasa Indonesia (mis. `fix(app): …`, `feat(dashboard): …`); aturan lengkap di CONTRIBUTING.md.
 - Panduan lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
 - Sertakan tes untuk perubahan perilaku: `php artisan test` (backend) dan `flutter test` (app).
 - Dengan mengirim kontribusi, Anda setuju kontribusi itu dirilis di bawah lisensi yang sama (GPL-3.0-or-later).
