@@ -40,7 +40,8 @@ Format: `<tipe>/<ringkasan-singkat>`, atau `<tipe>/<nomor-issue>-<ringkasan-sing
 - Huruf kecil, kata dipisah tanda hubung, hanya ASCII, tanpa spasi. Singkat dan menjelaskan tujuan.
 - Contoh: `feat/webhook-keluar`, `fix/123-antre-ulang-scan`, `docs/perjelas-alur-branch`.
 - Branch bot (`dependabot/…`) dibuat otomatis dan tidak perlu diubah.
-- Branch berumur pendek: satu tujuan, lalu merge dan hapus. Pecah pekerjaan besar menjadi beberapa PR.
+- **Satu branch untuk satu fitur atau satu perbaikan**, bukan satu branch per commit. Selama mengerjakannya, buat banyak commit kecil di branch yang sama (termasuk perbaikan setelah CI atau review), lalu gabungkan lewat satu PR.
+- Branch berumur pendek: setelah PR di-merge, hapus branch-nya. Fitur yang terlalu besar dipecah menjadi beberapa fitur, masing-masing dengan branch dan PR sendiri.
 
 ### Menjaga branch tetap mutakhir
 
